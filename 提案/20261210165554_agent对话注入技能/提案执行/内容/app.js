@@ -1,13 +1,13 @@
 import { template } from './template.js';
 import { skills } from './skills.mjs';
 import { assembleTurn } from './inject.mjs';
-import { localRun, pageRows } from './work-items.js';
-import { streamChat, trustedUrl } from './transport.js';
+import { streamChat, trustedUrl, toolTurn, fibonacci } from './transport.js';
 
 const $ = id => document.getElementById(id);
 const node = (tag, text, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = text; return el; };
 const sessions = [], states = { pending:'生成中', done:'已完成', stopped:'已停止', error:'失败' };
-let current, active = null, sequence = 0, endpointValue = '', accepted = null;
+let current, active = null, sequence = 0, endpointValue = '';
+let demoBatch = null;
 
 function panel(id) {
   document.querySelector('.workspace').dataset.panel = id;
@@ -24,11 +24,11 @@ function refreshList() {
 function turnView(t) {
   const pair = node('article', '', 'turn');
   function message(role, label, value) {
-    const box = node('section', '', `message ${role}`), text = node('p', value, 'message-text');
+    const box = node('section', '', `msg message ${role}`), text = node('p', value, 'message-text');
     box.append(node('h3', label), text); pair.append(box); return {box,text};
   }
   message('user', '你', t.prompt);
-  const {box,text} = message('assistant', t.demo ? '本地模拟' : '模型回复', t.text);
+  const {box,text} = message('assistant', '模型回复', t.text);
   const note = node('p', '', 'turn-note'); box.append(note);
   t.elements = {text,note}; updateTurn(t); return pair;
 }
@@ -40,36 +40,50 @@ function updateTurn(t) {
 }
 function summary() {
   const t = current.turns.at(-1);
-  $('trace').textContent=t?JSON.stringify({loadedSkill:t.loadedSkill,messages:t.messages,execution:t.trace},null,2):'尚未发送';
+  $('request-raw').textContent = t?.requests?.length ? t.requests.map((r,i)=>`请求 ${i+1} · POST ${r.url}\n\n${r.body}`).join('\n\n') : '尚未发送请求';
+  $('trace').textContent=t?JSON.stringify({discovered:t.discovered,loadedSkill:t.loadedSkill,execution:t.trace},null,2):'尚未发送';
   $('round-status').textContent = t ? states[t.state] : '尚未发送';
   $('round-model').textContent = t?.model || '—'; $('round-count').textContent = t?.count ?? '—';
   $('round-time').textContent = t?.elapsed != null ? `${(t.elapsed / 1000).toFixed(1)} 秒` : '—';
 }
 function controls() {
-  const mine = active?.session === current, demo = $('mode').value === 'demo';
-  $('mode-label').textContent = demo ? '本地模拟' : '自有模型';
-  $('endpoint-settings').hidden = demo; $('local-info').hidden = !demo;
+  const mine = active?.session === current;
   const url = trustedUrl($('endpoint').value.trim());
-  $('trust').disabled = !url || !!active; $('key').disabled = !accepted || !!active;
-  for (const id of ['endpoint','model','mode']) $(id).disabled = !!active;
+  const ready = !!url && !!$('model').value.trim() && !!$('key').value.trim();
+  $('one-click-demo').disabled = !!active || !!demoBatch || !ready;
+  for (const id of ['endpoint','model','key']) $(id).disabled = !!active;
   const warning = url || !$('endpoint').value ? '' : '地址无效：请使用 HTTPS 或 HTTP 回环地址，不含用户信息、查询参数或片段。';
   $('connection-warning').textContent = warning; $('connection-warning').hidden = !warning;
   $('send').hidden = mine; $('stop').hidden = !mine;
-  $('send').disabled = !!active || !$('prompt').value.trim() || (!demo && (!accepted || accepted !== url || !$('model').value.trim()));
+  $('send').disabled = !!active || !$('prompt').value.trim() || !ready;
+}
+function discover(session) {
+  return Object.values(skills).filter(s=>session.enabled.has(s.id)).map(({id,name,version})=>({id,name,version}));
+}
+function refreshSkills() {
+  const found=discover(current);
+  if(!found.some(s=>s.id===current.skillId)) current.skillId=null;
+  $('skill-switches').replaceChildren(...Object.values(skills).map(s=>{
+    const label=node('label',''), cb=node('input',''); cb.type='checkbox'; cb.value=s.id; cb.checked=current.enabled.has(s.id);
+    cb.onchange=()=>{if(cb.checked){current.enabled.add(s.id);if(current.route!=='fibonacci')current.skillId=s.id;}else current.enabled.delete(s.id);refreshSkills();};
+    label.append(cb,document.createTextNode(' '+s.name));return label;
+  }));
+  $('discovery').textContent=found.length?`已发现 ${found.length} 项：${found.map(s=>s.name).join('、')}`:'未发现已启用技能';
+  $('skill-content').textContent=skills.fibonacci.instructions;
 }
 function select(session) {
   current = session; panel('chat'); refreshList();
-  $('skill').value=current.skillId||'';
+  refreshSkills();
   $('prompt').value = current.draft; $('welcome').hidden = !!current.turns.length;
   $('messages').replaceChildren(...current.turns.map(turnView));
   $('transcript').scrollTop = $('transcript').scrollHeight; summary(); controls();
 }
 function createSession() {
-  const session = {title:`新会话 ${++sequence}`, draft:'', turns:[]};
+  const session = {title:`新会话 ${++sequence}`, draft:'', turns:[], enabled:new Set(), skillId:null};
   sessions.unshift(session); select(session);
 }
 function clearBoundary() {
-  $('key').value = ''; $('trust').checked = false; accepted = null;
+  $('key').value = '';
   sessions.length = 0; sequence = 0; createSession();
 }
 function endpointChanged() {
@@ -86,13 +100,14 @@ function context(session) {
 }
 async function send() {
   endpointChanged(); controls(); if ($('send').disabled) return;
-  const session = current, prompt = $('prompt').value.trim(), demo = $('mode').value === 'demo';
-  const {messages,loadedSkill}=assembleTurn({catalog:skills,skillId:session.skillId||null,history:context(session),input:prompt});
-  const t = {prompt, demo, text:'', state:'pending', count:messages.length, model:demo ? '本地预设' : $('model').value.trim()};
+  const session = current, prompt = $('prompt').value.trim();
+  const discovered=discover(session);
+  const {messages,loadedSkill}=assembleTurn({catalog:skills,skillId:discovered.some(s=>s.id===session.skillId)?session.skillId:null,baseInstructions:discovered.length?'当前启用的技能目录（目录不代表已加载正文或获得工具权限）：\n'+JSON.stringify(discovered):'',history:context(session),input:prompt});
+  const t = {prompt, text:'', state:'pending', count:messages.length, model:$('model').value.trim()};
   const controller = new AbortController(), {signal} = controller;
-  Object.assign(t,{messages,loadedSkill,trace:[]});
+  Object.assign(t,{messages,discovered,loadedSkill,trace:[],requests:[]});
   active = {session, controller}; session.draft = ''; $('prompt').value = '';
-  if (!session.turns.length) session.title = [...prompt.replace(/\s+/g,' ')].slice(0,30).join('');
+  if (!session.turns.length && !session.demoTitle) session.title = [...prompt.replace(/\s+/g,' ')].slice(0,30).join('');
   session.turns.push(t); refreshList(); $('welcome').hidden = true; $('messages').append(turnView(t));
   summary(); controls(); $('transcript').scrollTop = $('transcript').scrollHeight;
   const started = performance.now();
@@ -103,14 +118,11 @@ async function send() {
     updateTurn(t); if (follow) el.scrollTop = el.scrollHeight;
   }
   try {
-    if (demo) {
-      const run=localRun(loadedSkill?.id,prompt,[...$('work-items').querySelectorAll('input:checked')].map(x=>Number(x.value)),$('permit-script').checked,$('permit-tool').checked);
-      t.trace=run.trace; summary(); const reply=run.text;
-      const chars = [...reply];
-      for (let i = 0; i < chars.length; i += 5) { await new Promise(resolve => setTimeout(resolve, 32)); append(chars.slice(i, i+5).join('')); }
-    } else {
-      await streamChat({url:accepted, key:$('key').value.trim(), model:t.model, messages, signal, onText:append});
-    }
+    const url = trustedUrl($('endpoint').value.trim()).replace(/\/+$/, '') + '/chat/completions';
+    const options={url,key:$('key').value.trim(),model:t.model,messages,signal,onText:append,onRequest:r=>{t.requests.push(r);if(current===session)summary();},onCall:c=>{t.trace.push(c);if(current===session)summary();}};
+    if(loadedSkill?.id==='fibonacci'&&session.useTool)await toolTurn({...options,tool:{name:'fibonacci',description:'计算从 0、1 开始的前 count 项。用户没给项数时传空对象，不要猜。',parameters:{type:'object',properties:{count:{type:'integer',description:'用户明确给出的项数，1–100'}},additionalProperties:false}},execute:fibonacci});
+    else if(!loadedSkill&&session.route==='fibonacci'&&session.enabled.has('fibonacci'))await toolTurn({...options,tool:{name:'load_skill',description:'调用本会话的斐波那契技能，取得说明后按说明回答。',parameters:{type:'object',properties:{},additionalProperties:false}},execute:()=>{t.loadedSkill={id:'fibonacci',version:skills.fibonacci.version};return skills.fibonacci.instructions;}});
+    else await streamChat(options);
     signal.throwIfAborted(); if (!t.text.trim()) throw new Error('端点未返回文本'); t.state = 'done';
   } catch (err) {
     t.state = signal.aborted ? 'stopped' : 'error';
@@ -122,24 +134,31 @@ async function send() {
 }
 
 document.title = template.appName; $('app-name').textContent = template.appName;
-for(const s of Object.values(skills)){const o=node('option',s.name);o.value=s.id;$('skill').append(o);}
-$('skill').onchange=()=>{current.skillId=$('skill').value||null};
-pageRows.forEach((r,i)=>{const label=node('label',''),cb=node('input','');cb.type='checkbox';cb.value=i;cb.checked=i<2;label.append(cb,document.createTextNode(` ${r.title} · ${r.status}`));$('work-items').append(label);});
+$('one-click-demo').onclick = async () => {
+  if ($('one-click-demo').disabled) return;
+  demoBatch={cancelled:false};
+  try {
+    const queue=template.examples.map(ex=>{
+      createSession();prepare(ex);current.demoTitle=true;
+      current.title=`【一键演示】${ex.label}`;current.draft=ex.prompt;return current;
+    });
+    for(const session of queue){if(demoBatch.cancelled) break;select(session);await send();}
+  } finally {demoBatch=null;controls();}
+};
 $('welcome-title').textContent = template.welcomeTitle; $('welcome-description').textContent = template.welcomeDescription;
+function prepare(ex){current.enabled.clear();current.route=ex.discoverId;current.useTool=!!ex.useTool;current.skillId=ex.skillId||null;if(ex.skillId||ex.discoverId)current.enabled.add(ex.skillId||ex.discoverId);refreshSkills();}
 for (const ex of template.examples) {
   const b = node('button', ex.label, 'button'); b.type = 'button';
-  b.onclick = () => { current.draft = ex.prompt; $('prompt').value = ex.prompt; controls(); $('prompt').focus(); };
+  b.onclick = () => { prepare(ex);current.draft = ex.prompt; $('prompt').value = ex.prompt; controls(); $('prompt').focus(); };
   $('examples').append(b);
 }
 document.querySelectorAll('.mobile-nav button').forEach(b => b.onclick = () => panel(b.dataset.panel));
 $('new-session').onclick = createSession; $('composer').onsubmit = e => { e.preventDefault(); void send(); };
 $('prompt').oninput = () => { current.draft = $('prompt').value; controls(); };
 $('prompt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) void send(); } };
-$('stop').onclick = () => active?.controller.abort();
-$('mode').onchange = () => { const pane = document.querySelector('.workspace').dataset.panel; clearBoundary(); panel(pane); };
+$('stop').onclick = () => {if(demoBatch)demoBatch.cancelled=true;active?.controller.abort();};
 $('endpoint').oninput = endpointChanged; $('endpoint').onchange = endpointChanged;
-$('trust').onchange = () => { accepted = $('trust').checked ? trustedUrl($('endpoint').value.trim()) : null; if (!accepted) $('key').value = ''; controls(); };
-$('model').oninput = controls;
+$('model').oninput = controls; $('key').oninput = controls;
 // A restored back/forward-cache page must not revive an earlier credential or conversation.
 window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-$('mode').value = 'demo'; $('key').value = ''; $('trust').checked = false; createSession();
+endpointValue = $('endpoint').value; $('key').value = ''; createSession();
