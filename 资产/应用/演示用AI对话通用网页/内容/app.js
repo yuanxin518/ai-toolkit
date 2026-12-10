@@ -1,0 +1,135 @@
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const node = (tag, text, cls) => { const el = document.createElement(tag); if (cls) el.className = cls; el.textContent = text; return el; };
+const sessions = [], states = { pending:'生成中', done:'已完成', stopped:'已停止', error:'失败' };
+let current, active = null, sequence = 0, endpointValue = '';
+
+function panel(id) {
+  document.querySelector('.workspace').dataset.panel = id;
+  document.querySelectorAll('.mobile-nav button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.panel === id)));
+}
+function refreshList() {
+  $('session-list').replaceChildren(...sessions.map(session => {
+    const li = node('li', ''), b = node('button', session.title);
+    b.type = 'button'; b.title = session.title; b.setAttribute('aria-current', String(session === current));
+    b.onclick = () => select(session); li.append(b); return li;
+  }));
+  $('chat-title').textContent = current.title;
+}
+function turnView(t) {
+  const pair = node('article', '', 'turn');
+  function message(role, label, value) {
+    const box = node('section', '', `msg message ${role}`), text = node('p', value, 'message-text');
+    box.append(node('h3', label), text); pair.append(box); return {box,text};
+  }
+  message('user', '你', t.prompt);
+  const {box,text} = message('assistant', '模型回复', t.text);
+  const note = node('p', '', 'turn-note'); box.append(note);
+  t.elements = {text,note}; updateTurn(t); return pair;
+}
+function updateTurn(t) {
+  const {text,note} = t.elements;
+  text.textContent = t.text || (t.state === 'pending' ? '等待回复…' : '未收到文本');
+  note.textContent = t.state === 'error' ? `${t.error} · 未加入上下文` : t.state === 'stopped' ? '已停止 · 未加入上下文' : '';
+  note.dataset.state = t.state; note.hidden = !note.textContent;
+}
+function summary() {
+  const t = current.turns.at(-1);
+  $('request-raw').textContent = t?.request ? `POST ${t.request.url}\n\n${t.request.body}` : '尚未发送请求';
+  $('round-status').textContent = t ? states[t.state] : '尚未发送';
+  $('round-model').textContent = t?.model || '—'; $('round-count').textContent = t?.count ?? '—';
+  $('round-time').textContent = t?.elapsed != null ? `${(t.elapsed / 1000).toFixed(1)} 秒` : '—';
+}
+function controls() {
+  const mine = active?.session === current;
+  const url = trustedUrl($('endpoint').value.trim());
+  const ready = !!url && !!$('model').value.trim() && !!$('key').value.trim();
+  $('one-click-demo').disabled = !!active || !ready;
+  for (const id of ['endpoint','model','key']) $(id).disabled = !!active;
+  const warning = url || !$('endpoint').value ? '' : '地址无效：请使用 HTTPS 或 HTTP 回环地址，不含用户信息、查询参数或片段。';
+  $('connection-warning').textContent = warning; $('connection-warning').hidden = !warning;
+  $('send').hidden = mine; $('stop').hidden = !mine;
+  $('send').disabled = !!active || !$('prompt').value.trim() || !ready;
+}
+function select(session) {
+  current = session; panel('chat'); refreshList();
+  $('prompt').value = current.draft; $('welcome').hidden = !!current.turns.length;
+  $('messages').replaceChildren(...current.turns.map(turnView));
+  $('transcript').scrollTop = $('transcript').scrollHeight; summary(); controls();
+}
+function createSession() {
+  const session = {title:`新会话 ${++sequence}`, draft:'', turns:[]};
+  sessions.unshift(session); select(session);
+}
+function clearBoundary() {
+  $('key').value = '';
+  sessions.length = 0; sequence = 0; createSession();
+}
+function endpointChanged() {
+  if ($('endpoint').value !== endpointValue) {
+    endpointValue = $('endpoint').value; const priorPanel = document.querySelector('.workspace').dataset.panel;
+    clearBoundary(); panel(priorPanel);
+  }
+  controls();
+}
+function context(session) {
+  return session.turns.filter(t => t.state === 'done').flatMap(t => [
+    {role:'user', content:t.prompt}, {role:'assistant', content:t.text},
+  ]);
+}
+async function send() {
+  endpointChanged(); controls(); if ($('send').disabled) return;
+  const session = current, prompt = $('prompt').value.trim();
+  const messages = [...context(session), {role:'user', content:prompt}];
+  const t = {prompt, text:'', state:'pending', count:messages.length, model:$('model').value.trim()};
+  const controller = new AbortController(), {signal} = controller;
+  active = {session, controller}; session.draft = ''; $('prompt').value = '';
+  if (!session.turns.length) session.title = [...prompt.replace(/\s+/g,' ')].slice(0,30).join('');
+  session.turns.push(t); refreshList(); $('welcome').hidden = true; $('messages').append(turnView(t));
+  summary(); controls(); $('transcript').scrollTop = $('transcript').scrollHeight;
+  const started = performance.now();
+  function append(text) {
+    signal.throwIfAborted(); t.text += text;
+    if (session !== current) return;
+    const el = $('transcript'), follow = el.scrollHeight - el.clientHeight - el.scrollTop < 64;
+    updateTurn(t); if (follow) el.scrollTop = el.scrollHeight;
+  }
+  try {
+    const url = trustedUrl($('endpoint').value.trim()).replace(/\/+$/, '') + '/chat/completions';
+    await streamChat({url, key:$('key').value.trim(), model:t.model, messages, signal, onText:append, onRequest:r=>{t.request=r;if(current===session)summary();}});
+    signal.throwIfAborted(); if (!t.text.trim()) throw new Error('端点未返回文本'); t.state = 'done';
+  } catch (err) {
+    t.state = signal.aborted ? 'stopped' : 'error';
+    t.error = err instanceof TypeError ? '连接失败：请检查地址、CORS 或重定向' : err.message;
+  } finally {
+    t.elapsed = performance.now() - started; active = null;
+    if (session === current) { updateTurn(t); summary(); } controls();
+  }
+}
+
+document.title = template.appName; $('app-name').textContent = template.appName;
+$('one-click-demo').onclick = () => {
+  if ($('one-click-demo').disabled) return;
+  const scenario = template.oneClickDemo?.({examples:template.examples}) ?? template.examples[0];
+  if (!scenario?.prompt?.trim()) return;
+  createSession(); current.draft = $('prompt').value = scenario.prompt; controls(); void send();
+};
+$('welcome-title').textContent = template.welcomeTitle; $('welcome-description').textContent = template.welcomeDescription;
+for (const ex of template.examples) {
+  const b = node('button', ex.label, 'button'); b.type = 'button';
+  b.onclick = () => { current.draft = ex.prompt; $('prompt').value = ex.prompt; controls(); $('prompt').focus(); };
+  $('examples').append(b);
+}
+document.querySelectorAll('.mobile-nav button').forEach(b => b.onclick = () => panel(b.dataset.panel));
+$('new-session').onclick = createSession; $('composer').onsubmit = e => { e.preventDefault(); void send(); };
+$('prompt').oninput = () => { current.draft = $('prompt').value; controls(); };
+$('prompt').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) void send(); } };
+$('stop').onclick = () => active?.controller.abort();
+$('endpoint').oninput = endpointChanged; $('endpoint').onchange = endpointChanged;
+$('model').oninput = controls; $('key').oninput = controls;
+// A restored back/forward-cache page must not revive an earlier credential or conversation.
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+endpointValue = $('endpoint').value; $('key').value = ''; createSession();
+})();

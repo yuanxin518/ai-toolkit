@@ -8,12 +8,14 @@ function trustedUrl(raw) {
   return url.href;
 }
 
-async function streamChat({ url, model, key, messages, signal, onText }) {
+async function streamChat({ url, model, key, messages, signal, onText, onRequest }) {
+  const body = JSON.stringify({ model, stream: true, messages });
+  onRequest?.({url, body});
   const response = await fetch(url, {
     method: 'POST', redirect: 'error', credentials: 'omit', cache: 'no-store',
     referrerPolicy: 'no-referrer', signal,
     headers: { 'Content-Type': 'application/json', ...(key ? {Authorization: `Bearer ${key}`} : {}) },
-    body: JSON.stringify({ model, stream: true, messages }),
+    body,
   });
   if (!response.ok) throw new Error(`端点返回 HTTP ${response.status}`);
   if (!response.headers.get('content-type')?.toLowerCase().startsWith('text/event-stream') || !response.body) {
