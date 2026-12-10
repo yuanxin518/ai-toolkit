@@ -1,0 +1,29 @@
+# 本机依赖与缓存（保留锁文件和可直接运行的样例 dist/）
+node_modules/
+.cache/
+*.tsbuildinfo
+__pycache__/
+*.py[cod]
+.venv/
+
+# 本地凭据；可分享不含密钥的配置模板
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Obsidian：保留共享设置，忽略每台设备的窗口状态、缓存和回收站
+/.obsidian/workspace*.json
+/.obsidian/cache/
+/.trash/
+
+# 本机 Harness 生成的会话插件
+/.dsh-created-plugins/
+
+# 操作系统杂项与临时文件
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+~$*
