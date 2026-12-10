@@ -1,0 +1,83 @@
+{
+  "version": "v1.0.0",
+  "tag": "agent-base-v1.0.0",
+  "base": "提案/agent底座/",
+  "algorithm": "SHA-256",
+  "files": [
+    {
+      "path": "提案.md",
+      "bytes": 1368,
+      "sha256": "57aacea30889c98cbc6f9a2a79c93d48c8059588147acf332966cc2d4cd4e31e"
+    },
+    {
+      "path": "提案执行/Web嵌入与工具注入调研.md",
+      "bytes": 5422,
+      "sha256": "d3d4045fdf2addf86236a97f12a92e41b51562ed17147a4d4051fec2cf5022f2"
+    },
+    {
+      "path": "提案执行/执行记录.md",
+      "bytes": 1146,
+      "sha256": "848c8163c058bbb243400b773202d1a4152ee43c497ec037f0b117bf97c7d3b6"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/.gitignore",
+      "bytes": 14,
+      "sha256": "4d56952b0fb13bf8f9b6c13a6d4c34a075bac3af447636a1df4335d7576e2f97"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/app.jsx",
+      "bytes": 14922,
+      "sha256": "a4e617d8ff5a9946b8c4ba9b9edff031dd3c6064003ebcb78741f4ef093d85b6"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/dist/demo.js",
+      "bytes": 803292,
+      "sha256": "b8bf3f01f634e311f51142c5c2034a47d9c8cecebd62cc10e308feae5a7e2942"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/index.html",
+      "bytes": 1370,
+      "sha256": "02cf24d0d56d71a75ee9e38ff61a366f930bbfa2f7f3256b0369c7f718ba90b0"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/package-lock.json",
+      "bytes": 20268,
+      "sha256": "c1a8f978ff2b20ba779f1678ab606a18a316bc23b2a661bc0948c5941e80248a"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/package.json",
+      "bytes": 473,
+      "sha256": "1c3fb9fe02dc0218944e3aeeadd5bea63dc340f5df5e64c85f0b6b577572543b"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/serve.mjs",
+      "bytes": 1195,
+      "sha256": "ef1606587f577278558f4e7ccea152cbd209d3176b5e375925ea743a1b59da31"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/smoke.mjs",
+      "bytes": 10309,
+      "sha256": "c3a128b13704c6f5f7e9f6eaa684c0fdcb88eb3f0db5ce8cd4ad1a2e3122cf97"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/tool-demos.jsx",
+      "bytes": 3047,
+      "sha256": "5949ef6c4536e54fe128fe8944329b2ea4f9bb50adf770f64c93a6bcf4c891af"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/ui.css",
+      "bytes": 4858,
+      "sha256": "40ac371212f4dc2712a8eae859b973c097c1ddc92e653e9ac8db2eb4f747fcd7"
+    },
+    {
+      "path": "提案执行/最小agent对话和工具调用样例/使用说明.md",
+      "bytes": 4461,
+      "sha256": "ef03f0e2b3eb227f1ab0a1e1d1b50704b7c39febf6097c05dffa2a041ccc4500"
+    },
+    {
+      "path": "版本封存/v1.0.0/封存记录.md",
+      "bytes": 1630,
+      "sha256": "f2b358ceed91a415abf65d0c005f080dccd155e8b25deaae365c1f5e9d0f8ac5"
+    }
+  ]
+}

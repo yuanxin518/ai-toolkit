@@ -1,0 +1,13 @@
+{
+  "name": "web-agent-byok-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "build": "esbuild app.jsx --bundle --format=iife --platform=browser --target=es2022 --minify --legal-comments=eof --outfile=dist/demo.js",
+    "test": "node smoke.mjs"
+  },
+  "dependencies": { "ai": "6.0.345", "@ai-sdk/openai-compatible": "2.0.96" },
+  "devDependencies": { "esbuild": "0.28.2", "playwright-core": "1.65.2" }
+}
