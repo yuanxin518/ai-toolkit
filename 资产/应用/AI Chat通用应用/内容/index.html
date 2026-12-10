@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>AI Chat</title>
+  <link rel="stylesheet" href="./ui.css">
+  <script defer src="./template.js"></script>
+  <script defer src="./transport.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="workspace">
+    <nav class="mobile-nav" aria-label="工作区">
+      <button type="button" data-panel="sessions" aria-controls="sessions">会话</button>
+      <button type="button" data-panel="chat" aria-controls="chat" aria-pressed="true">对话</button>
+      <button type="button" data-panel="connection" aria-controls="connection">连接</button>
+    </nav>
+
+    <aside id="sessions" class="panel sessions" aria-labelledby="app-name">
+      <header class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <h1 id="app-name">AI Chat</h1>
+      </header>
+      <button type="button" id="new-session" class="button new-session"><span aria-hidden="true">＋</span> 新建会话</button>
+      <h2 class="session-heading">会话列表</h2>
+      <ul id="session-list" class="session-list"></ul>
+    </aside>
+
+    <main id="chat" class="panel chat" aria-labelledby="chat-title">
+      <header class="chat-header">
+        <h2 id="chat-title">新会话</h2>
+        <span id="mode-label" class="mode-label">本地模拟</span>
+      </header>
+      <div id="transcript" class="transcript" tabindex="0" aria-label="消息记录">
+        <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+          <h3 id="welcome-title"></h3>
+          <p id="welcome-description"></p>
+          <div id="examples" class="examples" aria-label="示例提示"></div>
+        </section>
+        <div id="messages" class="messages"></div>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <label class="sr-only" for="prompt">消息</label>
+        <textarea id="prompt" rows="2" placeholder="输入消息…" aria-describedby="keyboard-tip" autocomplete="off"></textarea>
+        <div class="composer-toolbar">
+          <small id="keyboard-tip">Enter 发送 · Shift + Enter 换行</small>
+          <button type="button" id="stop" class="button stop" hidden>停止生成</button>
+          <button type="submit" id="send" class="button primary" disabled>发送消息 <span aria-hidden="true">↑</span></button>
+        </div>
+      </form>
+    </main>
+
+    <aside id="connection" class="panel connection" aria-labelledby="connection-title" tabindex="0">
+      <h2 id="connection-title">连接</h2>
+      <label for="mode">运行方式</label>
+      <select id="mode">
+        <option value="demo">本地模拟</option>
+        <option value="byok">自有模型（BYOK）</option>
+      </select>
+      <p id="local-info" class="help">本地生成预设回复，无需 API Key，无模型网络请求。</p>
+      <div id="endpoint-settings" class="endpoint-settings" hidden>
+        <label for="endpoint">Chat Completions URL</label>
+        <input id="endpoint" type="url" placeholder="https://api.example.com/v1/chat/completions" aria-describedby="endpoint-help" autocomplete="off" spellcheck="false">
+        <p id="endpoint-help" class="help">输入完整地址。支持 HTTPS 或本机回环地址。修改地址会清空所有会话和 Key。</p>
+        <label class="trust-label"><input id="trust" type="checkbox" disabled>我信任此端点，并允许它接收会话内容</label>
+        <label for="model">模型 ID</label>
+        <input id="model" type="text" placeholder="由模型供应商提供" autocomplete="off" spellcheck="false">
+        <label for="key">API Key</label>
+        <input id="key" type="password" placeholder="仅在当前页面使用" aria-describedby="key-help" autocomplete="off" spellcheck="false" disabled>
+        <p id="key-help" class="help">只需在端点要求认证时填写。</p>
+        <p id="connection-warning" class="help warning" role="status" hidden></p>
+      </div>
+      <section class="round" aria-labelledby="round-title">
+        <h2 id="round-title">本轮信息</h2>
+        <dl>
+          <div><dt>状态</dt><dd id="round-status" aria-live="polite">尚未发送</dd></div>
+          <div><dt>模型</dt><dd id="round-model">—</dd></div>
+          <div><dt>请求消息数</dt><dd id="round-count">—</dd></div>
+          <div><dt>耗时</dt><dd id="round-time">—</dd></div>
+        </dl>
+      </section>
+    </aside>
+  </div>
+  <noscript>请启用 JavaScript 以使用对话演示。</noscript>
+</body>
+</html>
