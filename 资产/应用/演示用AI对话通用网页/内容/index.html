@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>演示用AI对话通用网页</title>
+  <link rel="stylesheet" href="./ui.css">
+  <script defer src="./template.js"></script>
+  <script defer src="./transport.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div id="root">
+    <header><div><span class="eyebrow">AGENT LAB　/　WEB SAMPLE 01</span><h1 id="app-name">演示用AI对话通用网页</h1></div><div class="badge"><span class="tag green">浏览器执行</span><span class="tag">BYOK</span></div></header>
+    <nav class="mobile-nav" aria-label="工作区">
+      <button type="button" data-panel="sessions" aria-controls="sessions">配置 / 会话</button>
+      <button type="button" data-panel="chat" aria-controls="chat" aria-pressed="true">对话</button>
+      <button type="button" data-panel="connection" aria-controls="connection">上下文</button>
+    </nav>
+
+    <div class="grid workspace" data-panel="chat">
+
+    <main id="chat" class="panel chat" aria-labelledby="chat-title">
+      <div class="panelhead"><div class="row"><div><span class="kicker">02 / CONVERSATION</span><h2 id="chat-title">新会话</h2></div><div class="row"><span id="mode-label" class="tag green">BYOK</span><button type="button" id="one-click-demo" class="button primary" title="新建会话并请求模型演示">一键演示</button></div></div><p class="note">一键演示在独立会话运行，使用当前个人 Key，可能产生费用。</p></div>
+      <div id="transcript" class="scroll" tabindex="0" aria-label="消息记录">
+        <section id="welcome" class="empty" aria-labelledby="welcome-title">
+          <span class="tag green">对话演示</span><strong id="welcome-title"></strong>
+          <p id="welcome-description"></p>
+          <div id="examples" class="examples" aria-label="示例提示"></div>
+        </section>
+        <div id="messages" class="messages"></div>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <label class="sr-only" for="prompt">消息</label>
+        <textarea id="prompt" rows="2" placeholder="输入消息…" aria-describedby="keyboard-tip" autocomplete="off"></textarea>
+        <div class="actions">
+          <small id="keyboard-tip">Enter 发送 · Shift + Enter 换行</small>
+          <button type="button" id="stop" class="button stop" hidden>停止生成</button>
+          <button type="submit" id="send" class="button primary" disabled>发送消息 <span aria-hidden="true">↑</span></button>
+        </div>
+      </form>
+    </main>
+
+    <aside id="sessions" class="panel config" aria-labelledby="config-title">
+      <div class="panelhead"><span class="kicker">01 / CONNECTION</span><h2 id="config-title">模型配置</h2><p class="sub">OpenAI 兼容 · Chat Completions</p></div>
+      <div id="endpoint-settings">
+        <label for="endpoint">Base URL</label><input id="endpoint" type="url" value="https://api.deepseek.com" autocomplete="off" spellcheck="false">
+        <label for="model">Model ID</label><input id="model" type="text" value="deepseek-flash" autocomplete="off" spellcheck="false">
+        <label for="key">个人 API Key</label><input id="key" type="password" placeholder="只在此页内存中使用" autocomplete="off" spellcheck="false">
+        <p class="note">仅使用可信 Base URL，不要添加 /chat/completions。Key 和消息直达该端点；更换地址清空 Key 和会话。</p>
+        <p id="connection-warning" class="help warning" role="status" hidden></p>
+      </div>
+      <hr class="separator"><div class="row"><h3>会话列表</h3><button type="button" id="new-session" class="button">＋ 新建会话</button></div>
+      <ul id="session-list" class="session-list"></ul>
+    </aside>
+    <aside id="connection" class="panel context" aria-labelledby="connection-title" tabindex="0">
+      <div class="panelhead"><span class="kicker">03 / INSPECTOR</span><h2 id="connection-title">本轮上下文</h2><p class="sub">核对当前会话的请求与执行结果。</p></div>
+      <details open><summary>本轮发送的上下文原文</summary><p class="note">显示请求地址及浏览器交给 fetch 的 JSON 正文，不显示认证头。</p><pre id="request-raw">尚未发送请求</pre></details>
+      <section class="round" aria-labelledby="round-title">
+        <h2 id="round-title">本轮信息</h2>
+        <dl>
+          <div><dt>状态</dt><dd id="round-status" aria-live="polite">尚未发送</dd></div>
+          <div><dt>模型</dt><dd id="round-model">—</dd></div>
+          <div><dt>请求消息数</dt><dd id="round-count">—</dd></div>
+          <div><dt>耗时</dt><dd id="round-time">—</dd></div>
+        </dl>
+      </section>
+    </aside>
+    </div>
+    <footer>思路 / 样例　·　浏览器直连模型，真实请求可能收费。</footer>
+  </div>
+  <noscript>请启用 JavaScript 以使用对话演示。</noscript>
+</body>
+</html>
