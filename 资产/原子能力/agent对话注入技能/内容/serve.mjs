@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const types = { 'index.html':'text/html', 'ui.css':'text/css', 'app.js':'text/javascript', 'template.js':'text/javascript', 'transport.js':'text/javascript' };
-for(const name of ['skills.mjs','inject.mjs','work-items.js']) types[name]='text/javascript';
+for(const name of ['skills.mjs','inject.mjs']) types[name]='text/javascript';
 export function serve(port = 4175) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('端口须为 0–65535 的整数');
   return http.createServer(async (req, res) => {

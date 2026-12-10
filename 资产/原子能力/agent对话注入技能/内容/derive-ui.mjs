@@ -1,6 +1,6 @@
 // 重建提案界面：正式应用维护外壳，本提案只维护技能面板及其控件样式。
 import {readFileSync as read, writeFileSync as write} from 'node:fs';
-const local=n=>new URL(n,import.meta.url), base=n=>local('../../../../资产/应用/演示用AI对话通用网页/内容/'+n);
+const local=n=>new URL(n,import.meta.url), base=n=>local('../../../应用/演示用AI对话通用网页/内容/'+n);
 const html=read(base('index.html'),'utf8').replaceAll('\r\n','\n');
 const scripts=/  <script defer src="\.\/template\.js"><\/script>\n  <script defer src="\.\/transport\.js"><\/script>\n  <script defer src="\.\/app\.js"><\/script>/;
 const slot='      <section class="round" aria-labelledby="round-title">';
