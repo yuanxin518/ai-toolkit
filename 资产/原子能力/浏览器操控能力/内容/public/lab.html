@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>浏览器操控测试台</title>
+  <style>
+    :root { color-scheme: light; --ink:#17211d; --muted:#64736d; --line:#dce6e0; --green:#176b50; --pale:#edf7f1; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:#eef3ef; }
+    .shell { max-width:960px; margin:0 auto; padding:42px 34px 54px; }
+    .eyebrow { color:var(--green); font-size:12px; letter-spacing:2px; font-weight:700; margin:0 0 10px; }
+    h1 { margin:0; font-size:32px; letter-spacing:-.5px; }
+    .lead { color:var(--muted); margin:10px 0 28px; line-height:1.7; }
+    .grid { display:grid; grid-template-columns:1.1fr .9fr; gap:22px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px; box-shadow:0 8px 24px rgba(23,61,46,.05); }
+    .tag { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; background:var(--pale); color:var(--green); font-size:12px; font-weight:700; }
+    h2 { font-size:16px; margin:14px 0 18px; }
+    label.field { display:block; font-size:13px; font-weight:700; margin-bottom:8px; }
+    input[type="text"] { width:100%; border:1px solid #c8d7cf; border-radius:10px; padding:12px 14px; font:inherit; font-size:16px; outline:none; background:#fbfdfc; }
+    input[type="text"]:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(23,107,80,.12); }
+    .actions { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
+    button { border:0; border-radius:10px; padding:11px 18px; font:inherit; font-weight:700; cursor:pointer; background:var(--green); color:#fff; }
+    button:hover { background:#11553f; }
+    button.secondary { background:#e8f0eb; color:#1c4939; }
+    button:disabled { background:#cbd5d0; color:#71817a; cursor:not-allowed; }
+    .hint { color:var(--muted); font-size:12px; line-height:1.7; margin:16px 0 0; }
+    .result-card { background:#13281f; color:#e8f6ee; border-color:#13281f; }
+    .result-card .tag { background:rgba(119,220,171,.14); color:#9ce4bd; }
+    .result-card h2 { color:#fff; }
+    .result { min-height:90px; padding:16px; border-radius:10px; background:#0c1d16; border:1px solid #2a4739; font-size:18px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .result.empty { color:#8ea89b; font-size:14px; }
+    .counter { margin:14px 0 0; color:#b7d1c3; font-size:13px; }
+    .foot { display:flex; justify-content:space-between; gap:12px; margin-top:22px; color:var(--muted); font-size:12px; }
+    code { background:#e6eee9; padding:2px 6px; border-radius:5px; }
+    @media(max-width:720px) { .grid { grid-template-columns:1fr; } .shell { padding:24px 18px; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <p class="eyebrow">LOCAL TEST PAGE · CHROME CAPABILITY</p>
+    <h1>浏览器操控测试台</h1>
+    <p class="lead">这是能力包自带的本地测试页，不会发送真实消息，也不会访问任何业务账号。</p>
+    <div class="grid">
+      <section class="card" aria-label="输入区">
+        <span class="tag">01 · 填写与触发</span>
+        <h2>生成一段预览文本</h2>
+        <label class="field" for="preview-text">预览文本</label>
+        <input id="preview-text" type="text" autocomplete="off" placeholder="输入要预览的文字">
+        <div class="actions" id="actions"></div>
+        <p class="hint" id="hint">输入内容后点击「生成预览」。测试脚本会重新读取右侧结果区，而不是相信点击命令本身。</p>
+      </section>
+      <section class="card result-card" aria-label="结果区">
+        <span class="tag">02 · 重新观察</span>
+        <h2>页面实际显示的结果</h2>
+        <output id="preview-result" class="result empty" role="status" aria-label="预览结果">尚未生成预览</output>
+        <p id="click-count" class="counter" role="status" aria-label="点击计数">点击计数：0</p>
+      </section>
+    </div>
+    <div class="foot"><span>独立临时 Chrome 配置 · 主文档测试</span><span id="scenario-label">场景：标准填写</span></div>
+  </main>
+  <script>
+    const scenario = new URLSearchParams(location.search).get('scenario') || 'happy';
+    const actions = document.getElementById('actions');
+    const input = document.getElementById('preview-text');
+    const result = document.getElementById('preview-result');
+    const count = document.getElementById('click-count');
+    const labels = { happy:'标准填写', ambiguous:'重名按钮', stale:'刷新后旧引用', isolation:'两个同名标签页', unverified:'点击已发出但结果未出现', unactionable:'禁用按钮' };
+    document.getElementById('scenario-label').textContent = '场景：' + (labels[scenario] || scenario);
+    let clicks = 0;
+    function addButton(text, { secondary = false, disabled = false, side = '' } = {}) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.textContent = text; button.disabled = disabled;
+      if (secondary) button.className = 'secondary';
+      if (side) button.dataset.side = side;
+      actions.append(button); return button;
+    }
+    function showResult() {
+      const value = input.value.trim();
+      result.textContent = value || '请输入预览文本';
+      result.classList.toggle('empty', !value);
+    }
+    if (scenario === 'ambiguous') {
+      const counts = { left:0, right:0 };
+      const paint = () => { count.textContent = `左按钮：${counts.left} 次；右按钮：${counts.right} 次`; };
+      paint();
+      for (const [side, title] of [['left','生成预览'],['right','生成预览']]) {
+        const button = addButton(title, { side, secondary: side === 'right' });
+        button.addEventListener('click', () => { counts[side] += 1; paint(); showResult(); });
+      }
+      document.getElementById('hint').textContent = '本场景故意放置两个同名按钮。正确行为是拒绝猜测，两个按钮的点击计数都保持为 0。';
+    } else {
+      const button = addButton('生成预览', { disabled: scenario === 'unactionable' });
+      if (scenario !== 'unactionable') {
+        button.addEventListener('click', () => {
+          clicks += 1; count.textContent = `点击计数：${clicks}`;
+          if (scenario !== 'unverified') showResult();
+        });
+      }
+      if (scenario === 'unverified') document.getElementById('hint').textContent = '本场景点击后只增加计数，不更新结果区。正确行为是报告「已发出、未验证」，并且不自动重试。';
+      if (scenario === 'unactionable') document.getElementById('hint').textContent = '本场景按钮处于禁用状态。正确行为是拒绝点击并说明原因。';
+    }
+  </script>
+</body>
+</html>

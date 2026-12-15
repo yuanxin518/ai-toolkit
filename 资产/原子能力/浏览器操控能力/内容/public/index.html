@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>浏览器操控能力 · DeepSeek AI Demo</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"><span>AI·CDP</span></div>
+        <div>
+          <p class="overline">ATOMIC CAPABILITY · PROTOTYPE 0.2</p>
+          <h1>浏览器操控能力 <span>DeepSeek AI Demo</span></h1>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="fact-pill"><i></i><span id="engine-status">真实 Chrome · DeepSeek 自主决策</span></div>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <h2 id="intro-title">你下一句指令，<br><em>DeepSeek 自己操控真实 Chrome。</em></h2>
+        <p id="intro-copy">DeepSeek 读取页面元素、决定填什么和点哪里，再调用浏览器工具；真实 Chrome 执行后把结果回传给模型，由它继续判断或向你汇报。不是固定脚本，也不是模拟点击。</p>
+      </div>
+      <div class="flow" aria-label="AI 操控流程">
+        <div><b>01</b><span>你下指令</span><small>自然语言任务</small></div><i>→</i>
+        <div><b>02</b><span>DeepSeek 决策</span><small>观察 / 选工具 / 补下一步</small></div><i>→</i>
+        <div><b>03</b><span>Chrome 执行</span><small>真实填写 / 点击 / 回传</small></div>
+      </div>
+    </section>
+
+    <main id="ai-workspace" class="workspace ai-workspace">
+      <aside class="scenario-panel ai-side">
+        <div class="panel-heading">
+          <div><p class="overline">DEEPSEEK · BYOK</p><h2>AI 接入</h2></div>
+          <span class="progress">OpenAI 兼容</span>
+        </div>
+        <div class="ai-form">
+          <label for="ai-endpoint">Base URL</label>
+          <input id="ai-endpoint" type="url" value="https://api.deepseek.com" autocomplete="off" spellcheck="false">
+          <label for="ai-model">Model ID</label>
+          <input id="ai-model" type="text" value="deepseek-flash" autocomplete="off" spellcheck="false">
+          <label for="ai-key">DeepSeek API Key</label>
+          <input id="ai-key" type="password" placeholder="仅用于本次任务，不写入磁盘" autocomplete="off" spellcheck="false">
+          <p class="field-note">Key 只随本次请求进入本地服务内存并用于调用 DeepSeek，不记录、不保存。</p>
+          <div class="ai-prompt-head">
+            <label for="ai-prompt">给 DeepSeek 的任务</label>
+            <button type="button" id="ai-example" class="link-button">填入示例</button>
+          </div>
+          <textarea id="ai-prompt" rows="6" spellcheck="false">打开本地测试台，在“预览文本”输入框里填写“DeepSeek 操控成功”，点击“生成预览”，确认右侧结果区显示一致后告诉我。</textarea>
+          <button id="ai-send" class="primary wide" type="button" disabled>让 DeepSeek 操控浏览器 <span>→</span></button>
+          <p id="ai-form-note" class="field-note">每次发送是一次独立任务，自动使用独立临时 Chrome；最多 8 轮模型请求，可能产生 API 费用。</p>
+        </div>
+        <div class="note-box">
+          <strong>AI 在这里，不在截图里</strong>
+          <p>DeepSeek 根据页面观察自己选择工具和参数；宿主只负责执行和回传，不替模型写死点击步骤。</p>
+        </div>
+      </aside>
+
+      <section class="report-panel ai-panel" aria-live="polite">
+        <div id="ai-idle" class="empty-state ai-idle">
+          <div class="ai-orb">AI</div>
+          <h3>DeepSeek 还没开始工作</h3>
+          <p>在左侧填写 API Key，然后发送任务。这里会实时显示模型决定调用的工具、真实 Chrome 画面和最终回复。</p>
+          <div class="idle-tags"><span>模型请求</span><span>工具执行</span><span>结果回传</span></div>
+        </div>
+        <div id="ai-live" class="live-state" hidden>
+          <div class="live-head">
+            <div>
+              <p class="overline">LIVE AGENT RUN · DeepSeek → Tools → Chrome</p>
+              <h2 id="ai-live-title">DeepSeek 正在操控 Chrome</h2>
+            </div>
+            <span class="live-badge"><i></i>AI 实时演示中</span>
+          </div>
+          <figure class="live-frame">
+            <div id="ai-live-placeholder" class="live-placeholder"><span></span><p id="ai-live-placeholder-text">DeepSeek 正在思考并准备调用工具…</p></div>
+            <img id="ai-live-image" alt="DeepSeek 操控 Chrome 的实时画面" hidden>
+            <figcaption id="ai-live-caption">等待 DeepSeek 第一次调用…</figcaption>
+          </figure>
+          <div class="live-bottom">
+            <div>
+              <h3>DeepSeek 的决策与工具调用</h3>
+              <ol id="ai-live-steps" class="live-steps ai-steps"></ol>
+            </div>
+            <p class="live-note">每一轮：DeepSeek 选择工具 → 宿主在真实 Chrome 执行 → 工具结果回传模型。模型请求与浏览器执行是两层，下方同时展示。</p>
+          </div>
+        </div>
+        <div id="ai-result" hidden>
+          <div class="report-head">
+            <div>
+              <p class="overline">DEEPSEEK FINAL ANSWER · 基于真实工具回执</p>
+              <h2>DeepSeek 的回复</h2>
+              <p id="ai-answer" class="ai-answer"></p>
+            </div>
+            <div class="outcome-wrap">
+              <span class="outcome-badge verified">任务结束</span>
+              <small id="ai-duration"></small>
+            </div>
+          </div>
+          <div id="ai-gallery" class="gallery"></div>
+          <div class="detail-grid">
+            <section class="trace-card">
+              <div class="section-title"><h3>AI 工具调用轨迹</h3><span id="ai-tool-count"></span></div>
+              <ol id="ai-trace" class="trace"></ol>
+            </section>
+            <aside class="evidence-card">
+              <div class="section-title"><h3>模型与运行信息</h3><span>本次真实调用</span></div>
+              <div id="ai-meta" class="ai-meta"></div>
+              <div class="browser-card">
+                <p class="overline">ACTUAL RUNTIME</p>
+                <dl id="ai-browser-meta"></dl>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>本地测试页 · 不访问真实账号 · 不发送真实消息</span>
+      <span>DeepSeek 工具调用（BYOK） · Chrome + Chrome DevTools Protocol · Playwright 驱动</span>
+    </footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
