@@ -1,0 +1,15 @@
+{
+  "name": "chrome-capability-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "浏览器操控能力试作：真实 Chrome + Playwright/CDP + 本地验收测试台",
+  "scripts": {
+    "start": "node server.mjs 4190",
+    "demo": "node demo.mjs",
+    "test": "node --test test.mjs test-ai.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
